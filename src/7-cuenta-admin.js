@@ -91,7 +91,12 @@ function viewCuenta(){
       <section class="card" aria-labelledby="h-data">
         <div class="card-head"><h2 id="h-data">Tu sesión y tus datos</h2></div>
         <div class="stack-sm">
-          <p class="caption">Entras con tu cuenta de Claude. Para cerrar sesión, sal de tu cuenta en claude.ai.</p>
+          ${enNube() ? `<p>Entras con <b>${esc(S.email)}</b>.</p>
+          <form class="row-inline" id="form-correo" novalidate style="align-items:flex-end">
+            <div class="field" id="f-cc-email" style="flex:1;min-width:200px"><label for="cc-email">Cambiar mi correo</label><input class="input" id="cc-email" type="email" autocomplete="email" placeholder="nuevo@correo.com"><span class="err" id="cc-email-err" hidden></span></div>
+            <button class="btn btn-secondary" type="submit">Cambiar correo</button></form>
+          <div class="row-inline"><button class="btn btn-secondary" data-act="cerrar-sesion">${ic("logout")}Cerrar sesión</button><a class="btn btn-text" href="#recuperar">Cambiar contraseña</a></div>`
+          : `<p class="caption">${window.ARLET_WEB ? "En esta versión tus datos se guardan solo en este navegador." : "Entras con tu cuenta de Claude. Para cerrar sesión, sal de tu cuenta en claude.ai."}</p>`}
           <div class="row-inline"><a class="btn btn-secondary" href="#portada">${ic("logout")}Ir a la portada</a>${!recs().length ? `<button class="btn btn-secondary" data-act="seed">Cargar ejemplos</button>` : ""}</div>
         </div>
       </section>
@@ -125,8 +130,9 @@ const pName = id => (S.admin.profiles[id] && S.admin.profiles[id].name) || (id =
 const pMail = id => (S.admin.profiles[id] && S.admin.profiles[id].email) || "";
 const fmtTs = ts => ts ? fmtDate(isoDay(ts)) : "—";
 function viewAdmin(){
-  if (S.mode === "local") return `<div class="page-head"><div><h1>Administración</h1><p>El panel funciona cuando Arlet está publicada en claude.ai.</p></div></div>`;
-  adminSubscribe();
+  if (enNube()) { if (!S.admin.loaded && !S.admin.cargando) { S.admin.cargando = true; adminCargarNube().finally(() => { S.admin.cargando = false; }); } }
+  else if (S.mode === "local") return `<div class="page-head"><div><h1>Administración</h1><p>El panel funciona cuando Arlet está publicada en claude.ai.</p></div></div>`;
+  if (!enNube()) adminSubscribe();
   const A = S.admin, tab = A.tab;
   const tabs = `<div class="tabs" role="tablist" aria-label="Administración">${[["resumen","Resumen","chart"],["usuarias","Usuarias","users"],["bitacora","Bitácora","list"]].map(([k, n, i]) => `<button class="tab" role="tab" data-atab="${k}" aria-selected="${tab === k}">${ic(i,"icon-16")}${n}</button>`).join("")}</div>`;
   const head = `<div class="page-head"><div><h1>Administración</h1><p>Cómo va Arlet. Aquí solo ves datos de cuenta y conteos: el contenido de cada persona es privado, también para ti.</p></div></div>`;
@@ -170,7 +176,7 @@ function adminUsers(){
       <td>${c.es_duena ? "Admin" : "Usuaria"}</td><td>${c.plan_estado === "prueba" && c.plan_id !== "gratis" ? "En prueba" : c.plan_id === "gratis" || !c.plan_id ? "Gratis" : esc((ARLET_CONFIG.planes[c.plan_id] || {}).nombre || c.plan_id)}${c.plan_estado === "cancelada" ? " · cancelado" : ""}</td>
       <td>${e === "suspendida" ? `<span class="chip st-vencida">${ic("pause")}Pausada</span>` : `<span class="chip st-completada">${ic("check")}Activa</span>`}</td>
       <td><div class="row-inline" style="flex-wrap:nowrap">${me ? "" : e === "suspendida" ? `<button class="btn btn-secondary" data-act="adm-react" data-uid="${esc(c.id)}">${ic("play","icon-16")}Reactivar</button>` : `<button class="btn btn-secondary" data-act="adm-susp" data-uid="${esc(c.id)}">${ic("pause","icon-16")}Suspender</button>`}
-        <button class="btn btn-text" data-act="adm-role" data-uid="${esc(c.id)}">Cambiar rol</button></div></td></tr>`; }).join("")
+        ${me ? "" : `<button class="btn btn-text" data-act="adm-role" data-uid="${esc(c.id)}">Cambiar rol</button>`}</div></td></tr>`; }).join("")
     : `<tr><td colspan="8">${emptyState("users","Sin cuentas", q ? "Nadie coincide con tu búsqueda." : "Cuando alguien entre a Arlet, aparecerá aquí.")}</td></tr>`}
   </tbody></table></div></section>`;
 }
@@ -183,6 +189,7 @@ function adminLog(){
 }
 function fillNames(){ $$("[data-pname]").forEach(el => el.textContent = pName(el.dataset.pname)); $$("[data-pmail]").forEach(el => el.textContent = pMail(el.dataset.pmail) || "—"); }
 async function adminAction(accion, uid){
+  if (enNube()) return adminCambiarNube(uid, "estado", accion === "suspender" ? "suspendida" : "activa");
   if (!db) return;
   try {
     if (accion !== "rol") await db.doc("estados/" + uid).set({ estado: accion === "suspender" ? "suspendida" : "activa", actualizado:new Date().toISOString() });

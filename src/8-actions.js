@@ -1,13 +1,14 @@
 
 
 /* ================= render y rutas ================= */
-const PUBLIC_VIEWS = ["portada","ingresar","privacidad","terminos","precios"];
+const PUBLIC_VIEWS = ["portada","ingresar","privacidad","terminos","precios","registro","recuperar","revisa-correo","nueva-clave","confirmando"];
+const SOLO_SIN_SESION = ["ingresar","registro","recuperar","revisa-correo"];
 const ALL_VIEWS = [...PUBLIC_VIEWS, ...PRIVATE];
 function resolveView(){
   const v = S.view;
-  if (PUBLIC_VIEWS.includes(v) && v !== "ingresar") return v;
-  if (!signedIn()) return "ingresar";
-  if (v === "ingresar") return "inicio";
+  if (PUBLIC_VIEWS.includes(v) && !SOLO_SIN_SESION.includes(v)) return v;
+  if (!signedIn()) { if (SOLO_SIN_SESION.includes(v) && (NUBE || v === "ingresar")) return v; if (NUBE && PRIVATE.includes(v)) S.next = v; return "ingresar"; }
+  if (SOLO_SIN_SESION.includes(v)) return "inicio";
   if (S.cuentaEstado === "suspendida") return "pausada";
   if (v === "admin" && !S.canEdit) return "404";
   if (!ALL_VIEWS.includes(v)) return "404";
@@ -16,14 +17,14 @@ function resolveView(){
   if (S.gsearch.trim() && !["capturar","bienvenida","admin","cuenta"].includes(v)) return "buscar";
   return v;
 }
-const VIEWS = { portada:viewPortada, ingresar:viewIngresar, privacidad:() => viewLegal("privacidad"), terminos:() => viewLegal("terminos"), precios:viewPrecios, pausada:viewPausada, "404":view404,
+const VIEWS = { portada:viewPortada, ingresar:viewIngresar, privacidad:() => viewLegal("privacidad"), terminos:() => viewLegal("terminos"), precios:viewPrecios, registro:viewRegistro, recuperar:viewRecuperar, "nueva-clave":viewNuevaClave, "revisa-correo":viewRevisaCorreo, confirmando:viewConfirmando, pausada:viewPausada, "404":view404,
   bienvenida:viewBienvenida, inicio:viewInicio, capturar:viewCapturar, agenda:viewAgenda, tareas:viewTareas, "mi-vida":viewMiVida, cuenta:viewCuenta, admin:viewAdmin, buscar:viewBuscar };
 let pendingRender = false, lastView = null;
 function render(){
   pendingRender = false;
   const a = document.activeElement, aid = a && a.id, sel = a && "selectionStart" in a ? (() => { try { return [a.selectionStart, a.selectionEnd]; } catch(e) { return null; } })() : null;
   const v = resolveView();
-  const pub = ["portada","ingresar","privacidad","terminos","precios","pausada","404","bienvenida"].includes(v);
+  const pub = ["portada","ingresar","privacidad","terminos","precios","pausada","404","bienvenida","registro","recuperar","revisa-correo","nueva-clave","confirmando"].includes(v);
   $(".app").classList.toggle("public", pub);
   $("#main").innerHTML = VIEWS[v]();
   renderNav(); renderSync(); fillNames();
@@ -33,6 +34,12 @@ function render(){
 const typing = () => { const a = document.activeElement; return a && $("#main").contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox" && a.type !== "radio"; };
 function softRender(){ if (typing()) { pendingRender = true; renderNav(); renderSync(); return; } render(); }
 document.addEventListener("focusout", () => { if (pendingRender) setTimeout(() => { if (pendingRender && !typing()) render(); }, 300); });
+/* Direcciones con ruta (arlet-app.vercel.app/registro) → la vista de la app */
+const RUTAS = { "/registro":"registro", "/ingresar":"ingresar", "/recuperar":"recuperar", "/bienvenida":"bienvenida", "/app":"inicio", "/app/capturar":"capturar", "/app/agenda":"agenda", "/app/tareas":"tareas", "/app/mi-vida":"mi-vida", "/app/cuenta":"cuenta", "/admin":"admin", "/precios":"precios", "/privacidad":"privacidad", "/terminos":"terminos" };
+(function rutaInicial(){
+  const p = location.pathname.replace(/\/+$/, "") || "/";
+  if (RUTAS[p] && !location.hash && !location.search) history.replaceState(null, "", "/#" + RUTAS[p]);
+})();
 function route(){
   const h = decodeURIComponent(location.hash.replace("#", ""));
   closeLayer();
@@ -312,6 +319,12 @@ async function saveAccount(){
 }
 async function deleteAccount(){
   closeLayer();
+  if (enNube()) {
+    const r = await NUBE.rpc("eliminar_mi_cuenta");
+    if (r.error) { toast("No pude eliminar tu cuenta. Intenta de nuevo en unos minutos.", "err"); return; }
+    try { await NUBE.auth.signOut(); } catch(e){}
+    cerrarLocal(); toast("Tu cuenta y todos tus datos se eliminaron. Gracias por haberme dejado acompañarte.", "ok"); go("portada"); return;
+  }
   const ids = [...S.docs.keys()];
   for (const id of ids) await del(id);
   if (db && S.uid) { try { await db.doc("cuentas/" + S.uid).delete(); } catch(e){} }
@@ -450,6 +463,11 @@ document.addEventListener("click", async e => {
     case "demo-uso": { const u = P_().uso, n = PL.usadas(u, today()) + 5; await upd("perfil", { uso:{ mes:PL.mesDe(today()), n }, aviso_plus:null }); toast(`Ahora llevas ${n} capturas con IA este mes.`, "ok"); break; }
     case "demo-trial": await setPlan(PL.iniciarPrueba(null, today())); toast(`Empezó tu prueba de ${ARLET_CONFIG.prueba.dias} días.`, "ok"); break;
     case "st-send": stSend(); break;
+    case "cerrar-sesion": cerrarSesion(); break;
+    case "auth-reenviar": reenviarConfirmacion(b.dataset.email || ($("#in-email") && $("#in-email").value) || S.ultimoEmail); break;
+    case "imp-si": importarLocales(); break;
+    case "imp-no": closeLayer(); upd("perfil", { importado:true }); break;
+    case "rol-guardar": { const u = b.dataset.uid, v = ($("#rol-sel") || {}).value; closeLayer(); if (u && v) adminCambiarNube(u, "rol", v); break; }
     case "st-verify": stVerify(); break;
     case "dump-clear": S.dump = { text:"", phase:"idle", items:[] }; resetCap(); render(); $("#cap-text")?.focus(); break;
     case "dump-save": saveDump(); break;
@@ -467,7 +485,12 @@ document.addEventListener("click", async e => {
     case "acc-delete": openConfirm({ title:"¿Eliminar tu cuenta?", text:"Se borrarán para siempre tus registros, metas, diario y todo lo que sé de ti. No se puede deshacer.", ok:"Eliminar mi cuenta", typed:"ELIMINAR", onOk:deleteAccount }); break;
     case "adm-susp": { const u = b.dataset.uid; openConfirm({ title:"¿Suspender esta cuenta?", text:`${pName(u)} verá un aviso de cuenta pausada al entrar. Sus datos no se borran.`, ok:"Suspender", onOk:() => adminAction("suspender", u) }); break; }
     case "adm-react": { const u = b.dataset.uid; openConfirm({ title:"¿Reactivar esta cuenta?", text:`${pName(u)} podrá volver a entrar a su espacio.`, ok:"Reactivar", danger:false, onOk:() => adminAction("reactivar", u) }); break; }
-    case "adm-role": modal(`<div class="modal-h"><h2 id="md-h">Cambiar rol</h2><button class="icon-btn" data-act="close" aria-label="Cerrar">${ic("x")}</button></div>
+    case "adm-role": if (enNube()) { const u = b.dataset.uid, actual = (S.admin.cuentas.find(c => c.id === u) || {}).rol || "usuaria";
+      modal(`<div class="modal-h"><h2 id="md-h">Cambiar rol</h2><button class="icon-btn" data-act="close" aria-label="Cerrar">${ic("x")}</button></div>
+      <p style="color:var(--color-gray-700)">Cuenta de <b data-pname="${esc(u)}"></b>. Una admin ve este panel, pero nunca el contenido privado de nadie.</p>
+      <div class="field" style="margin-top:12px"><label for="rol-sel">Rol</label><select class="select" id="rol-sel">${optsHTML({ usuaria:"Usuaria", admin:"Admin" }, actual)}</select></div>
+      <div class="form-foot"><button class="btn btn-secondary" data-act="close">Cancelar</button><button class="btn btn-primary" data-act="rol-guardar" data-uid="${esc(u)}">Guardar rol</button></div>`, true); fillNames(); break; }
+      modal(`<div class="modal-h"><h2 id="md-h">Cambiar rol</h2><button class="icon-btn" data-act="close" aria-label="Cerrar">${ic("x")}</button></div>
       <p style="color:var(--color-gray-700)">En esta versión de prueba, los roles se manejan desde el botón Compartir de claude.ai:</p>
       <ul style="color:var(--color-gray-700);padding-left:20px;display:flex;flex-direction:column;gap:8px;margin:12px 0"><li><b>Admin:</b> dale acceso de Editor. Verá este panel, pero nunca el contenido privado de nadie.</li><li><b>Usuaria:</b> dale acceso de Colaborador (Contributor), para que pueda guardar sus datos.</li></ul>
       <p class="caption">Así nadie puede darse permisos por su cuenta desde Arlet.</p>
@@ -477,6 +500,11 @@ document.addEventListener("click", async e => {
 document.addEventListener("submit", e => {
   e.preventDefault();
   const f = e.target;
+  if (f.id === "form-registro") { registrarse(f); return; }
+  if (f.id === "form-ingresar") { ingresar(f); return; }
+  if (f.id === "form-recuperar") { pedirRecuperacion(f); return; }
+  if (f.id === "form-nueva") { guardarNuevaClave(f); return; }
+  if (f.id === "form-correo") { cambiarCorreo(f); return; }
   if (f.id === "quick-form") { const v = $("#quick").value.trim(); if (!v) { $("#quick-err").textContent = "Escribe algo para organizar, por ejemplo una tarea o una reunión."; $("#quick").focus(); return; } startCapture(v); }
   if (f.id === "cap-form") { const v = $("#cap-text").value.trim(); if (!v) { $("#cap-help").textContent = "Escribe algo para organizar, por ejemplo una tarea o una reunión."; $("#cap-help").style.color = "var(--color-error)"; $("#cap-text").focus(); return; } startCapture(v); }
   if (f.id === "conf-form") confirmCapture();

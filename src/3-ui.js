@@ -110,7 +110,7 @@ function renderNav(){
   $("#snav").innerHTML = NAV.map(n => `<a href="#${n.id}" ${S.view === n.id ? 'aria-current="page"' : ""}>${ic(n.ic)}${n.n}${c[n.id] && L ? `<span class="count num">${c[n.id]}</span>` : ""}</a>`).join("") + extra;
   $("#bnav").innerHTML = NAV.map(n => `<a href="#${n.id}" ${S.view === n.id ? 'aria-current="page"' : ""}>${ic(n.ic,"icon-24")}${n.n}</a>`).join("");
   const nm = nombre(), ini = (nm || "T").charAt(0).toUpperCase();
-  $("#me-side").innerHTML = S.auth === "ok" ? `<a class="me" href="#cuenta"><span class="av" aria-hidden="true">${esc(ini)}</span><span style="min-width:0"><span class="nm" style="display:block">${esc(nm || "Tu cuenta")}</span><span class="sub">Tu cuenta y lo que sé de ti</span></span></a>` : "";
+  $("#me-side").innerHTML = S.auth === "ok" ? `<a class="me" href="#cuenta"><span class="av" aria-hidden="true">${esc(ini)}</span><span style="min-width:0"><span class="nm" style="display:block">${esc(nm || "Tu cuenta")}</span><span class="sub">Tu cuenta y lo que sé de ti</span></span></a>${NUBE ? `<button class="me-out" data-act="cerrar-sesion" style="background:none;border:0;cursor:pointer;padding:0">Cerrar sesión</button>` : ""}` : "";
   $("#avatar-top").textContent = ini;
   $("#brand-side").innerHTML = brand(); $("#brand-top").innerHTML = brand();
   const ready = recs().filter(r => isEventLike(r) && r.fecha && r.fecha >= today()).length;
@@ -133,7 +133,7 @@ function lpFooter(){
   return `<footer class="lp-footer"><div class="lp-wrap"><span>Arlet · Tu mano derecha</span><nav aria-label="Legal"><a href="#precios">Precios</a><a href="#privacidad">Privacidad</a><a href="#terminos">Términos</a></nav></div></footer>`;
 }
 function viewPortada(){
-  const go = `<a class="lp-btn pri" href="${signedIn() ? "#inicio" : "#ingresar"}">${signedIn() ? "Entrar a mi espacio" : "Empezar"}${ic("arrow")}</a>`;
+  const go = `<a class="lp-btn pri" href="${signedIn() ? "#inicio" : NUBE ? "#registro" : "#ingresar"}">${signedIn() ? "Entrar a mi espacio" : "Empezar"}${ic("arrow")}</a>`;
   return `
   <section class="lp-hero"><div class="lp-wrap">
     <nav class="lp-nav" aria-label="Arlet"><a class="brand" href="#portada">${brand()}</a>
@@ -206,6 +206,7 @@ function viewPortada(){
   ${lpFooter()}`;
 }
 function viewIngresar(){
+  if (NUBE) return viewIngresarNube();
   if (S.auth === "checking") return `<div class="lp-wrap"><section class="card auth" aria-live="polite"><div class="checking"><span class="spinner"></span>Verificando tu sesión…</div></section></div>`;
   return `<div class="lp-wrap"><a class="brand auth-brand" href="#portada">${brand()}</a><section class="card auth" aria-labelledby="h-auth">
     <span class="lock">${ic("lock","icon-24")}</span>
@@ -234,7 +235,8 @@ function viewLegal(which){
     <h1>Privacidad</h1><span class="chip st-pronto draft-note">${ic("alert")}Borrador para revisión legal</span>
     <p>Esta página explica, en lenguaje simple, qué hace Arlet con tu información. Es un borrador y debe revisarlo una persona especializada antes de lanzar Arlet al público.</p>
     <h2>Lo que guardamos</h2><ul><li>Tus registros: tareas, reuniones, eventos, recordatorios y notas.</li><li>Tus metas y tus check-ins.</li><li>Tu diario.</li><li>Lo que Arlet sabe de ti: los recuerdos que tú confirmaste.</li><li>Tu perfil: cómo te gusta que te llamen, tus áreas, tu rutina, el tono y el nivel de autonomía.</li></ul>
-    ${window.ARLET_WEB ? `<h2>Dónde se guarda</h2><p>En esta versión web, todo se guarda <b>solo en este navegador</b>, en este dispositivo. No hay cuentas: nadie más, ni la administradora de Arlet, puede verlo. Si borras los datos del navegador o cambias de dispositivo, no se recuperan.</p>`
+    ${NUBE ? `<h2>Dónde se guarda y quién lo ve</h2><p>Tus datos se guardan en tu cuenta, en una base de datos protegida (Supabase), para que los veas en todos tus dispositivos. Las reglas de la base de datos hacen que <b>solo tú</b> puedas leer tus registros, tu diario y tu memoria: ni la administradora de Arlet puede verlos. El panel de administración solo muestra datos de cuenta (nombre, correo, fechas de registro y de último acceso) y conteos. Tu contraseña la guarda Supabase cifrada: nadie puede verla.</p>`
+      : window.ARLET_WEB ? `<h2>Dónde se guarda</h2><p>En esta versión web, todo se guarda <b>solo en este navegador</b>, en este dispositivo. No hay cuentas: nadie más, ni la administradora de Arlet, puede verlo. Si borras los datos del navegador o cambias de dispositivo, no se recuperan.</p>`
       : `<h2>Quién lo ve</h2><p>Solo tú. Tus datos viven en un espacio privado ligado a tu cuenta. Ni la administradora de Arlet puede leer tus registros, tu diario ni tu memoria. El panel de administración solo muestra datos de cuenta (fechas de registro y de último acceso) y conteos.</p>`}
     <h2>Lo que se envía a la IA</h2><p>Para entender lo que escribes, Arlet envía a la IA${window.ARLET_WEB ? " (Claude, de Anthropic, a través del servidor de Arlet, que no lo guarda)" : ""} el texto que estás procesando y un resumen de lo que sabe de ti y ya confirmaste. Nunca envía tu diario completo: cuando escribes en el diario, solo viaja esa entrada.</p>
     <h2>Tú decides</h2><ul><li>Arlet no guarda un recuerdo nuevo sin preguntarte.</li><li>Puedes ver, editar o borrar cada recuerdo en "Lo que Arlet sabe de ti". Lo que borras deja de usarse de inmediato.</li><li>Puedes eliminar tu cuenta y todos tus datos desde tu perfil.</li><li>Arlet no lee tu correo ni tus chats.</li></ul>

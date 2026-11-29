@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "node dev.mjs",
     "build": "sh build.sh && sh build-web.sh",
     "test": "node --test tests/*.test.*"
   },

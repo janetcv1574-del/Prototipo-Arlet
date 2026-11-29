@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confirma tu cuenta de Arlet</title></head>
+<body style="margin:0;padding:0;background:#F8F7F4;font-family:Arial,Helvetica,sans-serif;color:#121826;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F8F7F4;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#FFFFFF;border-radius:16px;overflow:hidden;">
+        <tr><td style="background:#16324F;padding:20px 32px;">
+          <span style="display:inline-block;width:28px;height:28px;border-radius:8px;background:#2457C5;color:#FFFFFF;font-weight:700;font-size:16px;line-height:28px;text-align:center;vertical-align:middle;">A</span>
+          <span style="color:#FFFFFF;font-size:20px;font-weight:700;vertical-align:middle;margin-left:8px;">Arlet</span>
+        </td></tr>
+        <tr><td style="padding:32px;">
+          <h1 style="margin:0 0 16px;font-size:22px;line-height:30px;color:#121826;">{{ if .Data.nombre }}Hola, {{ .Data.nombre }}.{{ else }}Hola.{{ end }}</h1>
+          <p style="margin:0 0 12px;font-size:16px;line-height:24px;color:#374151;">Qué bueno tenerte aquí. Solo falta confirmar tu correo para que empecemos a ordenar tu semana juntas.</p><p style="margin:0 0 12px;font-size:16px;line-height:24px;color:#374151;">Toca el botón y te llevo directo a conocernos un poco.</p>
+          <p style="margin:28px 0;"><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email" style="display:inline-block;background:#2457C5;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:15px;padding:14px 24px;border-radius:10px;">Confirmar mi cuenta</a></p>
+          <p style="margin:0 0 8px;font-size:13px;line-height:18px;color:#6B7280;">Si el botón no funciona, copia este enlace en tu navegador:</p>
+          <p style="margin:0 0 24px;font-size:13px;line-height:18px;word-break:break-all;"><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email" style="color:#2457C5;">{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email</a></p>
+          <p style="margin:0;font-size:13px;line-height:18px;color:#6B7280;">Por seguridad, el enlace vence en unas horas. Si no creaste una cuenta en Arlet, ignora este correo: no pasa nada.</p>
+        </td></tr>
+      </table>
+      <p style="margin:16px 0 0;font-size:12px;line-height:16px;color:#6B7280;">Arlet · Tu mano derecha para que todo encaje</p>
+    </td></tr>
+  </table>
+</body>
+</html>

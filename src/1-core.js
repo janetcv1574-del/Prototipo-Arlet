@@ -115,7 +115,7 @@ const S = {
   notes:{ q:"" }, vida:{ tab:"areas" }, agenda:{ y:null, m:null, sel:null },
   diary:{ text:"", mood:null, phase:"idle", reply:null },
   ob:null, admin:{ tab:"resumen", cuentas:[], estados:{}, log:[], profiles:{}, q:"", loaded:false },
-  acc:{ editMem:null }, cupos:null, precioPeriodo:"mensual"
+  acc:{ editMem:null }, cupos:null, email:"", next:null, authFlash:null, ultimoEmail:"", precioPeriodo:"mensual"
 };
 const docsOf = k => { const a = []; for (const d of S.docs.values()) if (d.k === k) a.push(d); return a; };
 const perfil = () => S.docs.get("perfil") || null;
@@ -154,6 +154,7 @@ function useLocal(){
   ensurePerfil(); render();
 }
 async function initStore(){
+  if (NUBE) { initNube(); return; }
   const C = window.claude;
   if (!C || typeof C.use !== "function") { useLocal(); return; }
   const [u, d] = await Promise.all([C.use("user"), C.use("db")]);
@@ -194,6 +195,7 @@ async function initStore(){
 }
 function newId(p = "r"){ return p + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
 async function persist(op, id, data){
+  if (S.mode === "cloud") return nubePersist(op, id, data);
   if (S.mode === "local") {
     if (op === "delete") S.docs.delete(id);
     else if (op === "set") S.docs.set(id, { id, ...data });
@@ -255,6 +257,15 @@ function cuentaResumen(){
     tuvo_prueba:!!(p.plan && p.plan.tuvo_prueba), pagado:!!(p.plan && p.plan.estado !== "prueba" && p.plan.inicio && p.plan.estado !== "vencida" && (p.plan.estado === "activa" || p.plan.estado === "cancelada") && p.plan.periodo), cancelada_en:(p.plan && p.plan.cancelada_en) || null, fundadora:!!(p.plan && (p.plan.id === "fundadora" || p.plan.era_fundadora)) };
 }
 function mirrorCuenta(now = false){
+  if (S.mode === "cloud" && S.uid && perfil()) {
+    clearTimeout(mirrorTimer);
+    mirrorTimer = setTimeout(async () => {
+      const r = cuentaResumen(), j = JSON.stringify(r);
+      if (j === lastMirror) return;
+      try { const x = await NUBE.from("profiles").update({ resumen:r }).eq("id", S.uid); if (!x.error) lastMirror = j; } catch(e){}
+    }, now ? 200 : 2500);
+    return;
+  }
   if (S.mode !== "db" || !db || !S.uid || !perfil()) return;
   clearTimeout(mirrorTimer);
   mirrorTimer = setTimeout(async () => {

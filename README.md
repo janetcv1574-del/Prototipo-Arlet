@@ -5,9 +5,9 @@ Arlet es la mano derecha de jóvenes profesionales y universitarios. Hay dos ver
 | | claude.ai (`arlet.html`) | Web en Vercel (`public/index.html`) |
 |---|---|---|
 | Quién la abre | Personas con cuenta de Claude a las que se la compartes | Cualquiera con el enlace |
-| Dónde se guardan los datos | Espacio privado de cada cuenta en claude.ai | Solo en el navegador de cada persona |
+| Dónde se guardan los datos | Espacio privado de cada cuenta en claude.ai | En la cuenta de cada persona (Supabase). Sin Supabase configurado: solo en el navegador |
 | IA | Incluida, gratis | Claude por API: se paga por uso (céntimos) |
-| Panel de admin | Sí | No (no hay cuentas) |
+| Panel de admin | Sí | Sí, con Supabase |
 
 ## Cómo está armado
 
@@ -16,6 +16,9 @@ src/0-config.js       PRECIOS, LÍMITES, días de prueba, gracia, cupos y domini
 src/planes.js         lógica de planes: la función única de permisos, la prueba, la renovación, cancelar y pagos
 src/1-core.js …       el resto de la app (datos, IA, pantallas, acciones)
 api/ia.js             función del servidor en Vercel: guarda la clave de Claude y hace la llamada
+src/7b-nube.js        cuentas con Supabase: registro, ingreso, recuperar contraseña y datos en la nube
+supabase/             tablas y reglas de seguridad (migrations/), correos en español (templates/) y configuración
+dev.mjs               servidor local: npm run dev  →  http://localhost:3000
 build-web.sh          arma public/index.html para Vercel
 vercel.json           le dice a Vercel cómo armar y qué publicar
 .env.example          las variables que van en Vercel
@@ -101,3 +104,67 @@ Ver la sección final de la respuesta en la conversación, o seguir estos pasos 
 8. Plus Estudiante: prueba con un Gmail (debe rechazarlo) y con un correo `.edu.pe`, y escribe el código.
 9. Cancela: mantienes Plus hasta el fin del periodo.
 10. Admin: revisa usuarias por plan, ingresos simulados, conversión, cancelaciones y cupos de fundadora.
+
+## Cuentas con Supabase (registro, ingreso y datos en la nube)
+
+Con Supabase configurado, cada persona crea su cuenta con correo y contraseña, y sus datos se guardan en la nube: los ve en todos sus dispositivos. **Solo la dueña puede leer sus datos**: lo garantizan las reglas de la base de datos (RLS), no la página. Ni una admin puede leer tareas, diario ni memoria de nadie.
+
+### Qué va dónde
+
+| Dato | ¿Es secreto? | Dónde va |
+|---|---|---|
+| `SUPABASE_URL` (`https://xxxx.supabase.co`) | No | `.env.local` en tu computadora y Vercel → Environment Variables |
+| `SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...`) | No, va dentro de la página | `.env.local` y Vercel |
+| Llave secreta (`sb_secret_...` o `service_role`) | **Sí** | **En ningún archivo de Arlet.** Arlet no la necesita. `build-web.sh` se niega a armar la página si alguien la pone por error. |
+
+Sin esas dos variables, Arlet funciona como antes: sin cuentas y con los datos en el navegador.
+
+### Configurar Supabase, paso a paso
+
+1. **Tablas y reglas de seguridad.** En Supabase, abre **SQL Editor → New query**, pega todo el contenido de `supabase/migrations/20261129000000_cuentas_arlet.sql` y toca **Run**. Debe decir "Success". Crea `profiles` (una fila por persona, que se crea sola al registrarse), `documentos` (los datos de cada persona) y `admin_log` (bitácora), con sus reglas. Se puede ejecutar más de una vez sin romper nada.
+2. **Registro con correo.** En **Authentication → Sign In / Providers → Email**: deja activado **Enable Email provider** y **Confirm email**. Guarda.
+3. **Contraseñas.** En la misma sección de Email (o en **Authentication → Policies / Password security**, según tu versión), pon **Minimum password length: 8**. Guarda.
+4. **Direcciones.** En **Authentication → URL Configuration**:
+   - **Site URL:** `https://arlet-app.vercel.app`
+   - **Redirect URLs**, agrega estas tres: `http://localhost:3000/**`, `https://arlet-app.vercel.app/**` y `https://arlet-app-*.vercel.app/**` (la última es para los enlaces de prueba de Vercel).
+5. **Correos en español.** En **Authentication → Emails** (o **Email Templates**), para cada plantilla pega el asunto y el contenido:
+
+   | Plantilla en Supabase | Asunto (Subject) | Contenido (Body / Message): pega el archivo |
+   |---|---|---|
+   | **Confirm signup** | Confirma tu cuenta de Arlet | `supabase/templates/confirmar.html` |
+   | **Reset Password** | Crea una nueva contraseña para Arlet | `supabase/templates/recuperar.html` |
+   | **Change Email Address** | Confirma tu nuevo correo en Arlet | `supabase/templates/cambio-correo.html` |
+
+   Los enlaces de los correos llevan a `/auth/confirmar`, que confirma la sesión y manda a la persona a la entrevista (`/bienvenida`) si es nueva, o a su Inicio si ya la terminó.
+6. **Vercel.** En **Settings → Environment Variables** agrega `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` (marca Production y Preview) y vuelve a publicar.
+
+Con la Supabase CLI se puede aplicar la parte de autenticación con `supabase/config.toml` (`supabase link --project-ref jurdncloaxsbrhsmaxlh` y `supabase config push`), y las tablas con `supabase db push`.
+
+### Nombrar a la primera admin
+
+Regístrate primero en Arlet. Después, en Supabase → **SQL Editor → New query**, pega esto con tu correo y toca **Run**:
+
+```sql
+update public.profiles set rol = 'admin'
+where id = (select id from auth.users where email = 'tu-correo@ejemplo.com');
+```
+
+Desde el panel de admin, una admin puede suspender, reactivar o cambiar el rol de **otras** cuentas (queda en la bitácora). Nadie puede cambiar su propio rol: la base de datos no lo permite.
+
+### Correos: límite del plan gratis
+
+El servicio de correo incluido en Supabase envía muy pocos correos por hora y solo a correos de tu equipo de Supabase. Sirve para probar. Antes de abrir Arlet a otras personas, conecta un servicio de correo propio (por ejemplo Resend, que tiene plan gratis) en **Authentication → Emails → SMTP Settings**.
+
+### Probar en tu computadora (opcional)
+
+Necesitas Node.js instalado. Copia `.env.example` como `.env.local`, completa las dos variables de Supabase y corre:
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Abre `http://localhost:3000`.
