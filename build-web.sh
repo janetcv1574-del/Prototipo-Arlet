@@ -14,6 +14,9 @@ if [ -f .env.local ]; then
     fi
   done
 fi
+# limpia espacios y un /rest/v1/ pegado por error al final de la dirección
+SUPABASE_URL=$(printf '%s' "${SUPABASE_URL:-}" | tr -d '[:space:]' | sed -e 's#/rest/v1/*$##' -e 's#/auth/v1/*$##' -e 's#/*$##')
+SUPABASE_PUBLISHABLE_KEY=$(printf '%s' "${SUPABASE_PUBLISHABLE_KEY:-}" | tr -d '[:space:]')
 case "${SUPABASE_PUBLISHABLE_KEY:-}" in
   sb_secret_*|*service_role*) echo "ERROR: SUPABASE_PUBLISHABLE_KEY parece la llave SECRETA. Usa la publishable (sb_publishable_...)." >&2; exit 1;;
 esac

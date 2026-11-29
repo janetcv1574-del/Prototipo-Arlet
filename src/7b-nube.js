@@ -6,7 +6,9 @@
 const NUBE = (() => {
   const c = window.ARLET_SUPABASE;
   if (!window.ARLET_WEB || !c || !c.url || !c.key || !window.supabase) return null;
-  try { return window.supabase.createClient(c.url, c.key, { auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:false } }); }
+  // acepta la dirección aunque venga con /rest/v1/ (como la muestra la página "Data API" de Supabase)
+  const url = String(c.url).trim().replace(/\/(rest|auth)\/v1\/?$/, "").replace(/\/+$/, "");
+  try { return window.supabase.createClient(url, String(c.key).trim(), { auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:false } }); }
   catch(e) { return null; }
 })();
 const enNube = () => S.mode === "cloud";
