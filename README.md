@@ -101,3 +101,20 @@ Ver la sección final de la respuesta en la conversación, o seguir estos pasos 
 8. Plus Estudiante: prueba con un Gmail (debe rechazarlo) y con un correo `.edu.pe`, y escribe el código.
 9. Cancela: mantienes Plus hasta el fin del periodo.
 10. Admin: revisa usuarias por plan, ingresos simulados, conversión, cancelaciones y cupos de fundadora.
+
+## Agente de métricas (reporte semanal)
+
+Un agente que, sin que nadie lo pida, prepara cada semana un reporte de cómo va Arlet y lo deja en **Admin → Reportes** (versión de claude.ai).
+
+| Parte del agente | Cómo lo hace |
+|---|---|
+| **Disparador** | Una tarea programada de Claude, cada lunes a las 7:38 a. m. (hora de Lima), para que el reporte esté listo a las 8:00. También el botón **Generar reporte ahora**. |
+| **Percibir** | Lee la colección `cuentas` (solo conteos por cuenta: fechas, capturas, plan), `fundadoras` y el último reporte. Nunca lee datos privados (`data/users`). |
+| **Razonar** | Calcula usuarias, nuevas, activas, capturas de la semana, % sin cambios, conversión de prueba a pago, ingresos simulados, cancelaciones y cupos; compara con la semana anterior y escribe un análisis con la voz de Arlet (resumen, lo que fue bien, lo que vigilar y una sugerencia). |
+| **Actuar** | Guarda un documento en la colección `reportes`. Admin muestra el aviso "Tienes un reporte nuevo" y la barra lateral lo marca hasta que lo abres. |
+| **Si falla** | Guarda igual un reporte "Esta semana no pude preparar tu reporte" con el motivo en palabras simples. |
+
+- La lógica del botón está en `src/7c-reportes.js`; la del agente programado, en las instrucciones de la tarea programada (mismas fórmulas).
+- Solo una administradora puede leer o escribir `reportes` (regla de la base de datos).
+- No envía correos ni usa llaves de correo.
+- La tarea programada se ve, pausa o borra en claude.ai, en las tareas programadas de Claude Code ("Reporte semanal de Arlet"). Cada ejecución usa un poco de tu uso de Claude.
