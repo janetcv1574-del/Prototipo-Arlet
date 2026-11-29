@@ -389,7 +389,7 @@ document.addEventListener("click", async e => {
   const day = t.closest("[data-day]"); if (day) { S.agenda.sel = day.dataset.day; const d = fromIso(S.agenda.sel); S.agenda.y = d.getFullYear(); S.agenda.m = d.getMonth(); render(); return; }
   const fc = t.closest("[data-estado]"); if (fc) { S.tasks.estado = fc.dataset.estado; render(); return; }
   const vt = t.closest("[data-vtab]"); if (vt) { S.vida.tab = vt.dataset.vtab; render(); return; }
-  const at = t.closest("[data-atab]"); if (at) { S.admin.tab = at.dataset.atab; render(); return; }
+  const at = t.closest("[data-atab]"); if (at) { S.admin.tab = at.dataset.atab; render(); marcarVisto(); return; }
   const md = t.closest("[data-mood]"); if (md) { S.diary.text = $("#dy-text")?.value || S.diary.text; S.diary.mood = S.diary.mood === md.dataset.mood ? null : md.dataset.mood; render(); return; }
   const ch = t.closest("[data-chip]");
   if (ch) {
@@ -450,6 +450,8 @@ document.addEventListener("click", async e => {
     case "demo-uso": { const u = P_().uso, n = PL.usadas(u, today()) + 5; await upd("perfil", { uso:{ mes:PL.mesDe(today()), n }, aviso_plus:null }); toast(`Ahora llevas ${n} capturas con IA este mes.`, "ok"); break; }
     case "demo-trial": await setPlan(PL.iniciarPrueba(null, today())); toast(`Empezó tu prueba de ${ARLET_CONFIG.prueba.dias} días.`, "ok"); break;
     case "st-send": stSend(); break;
+    case "rp-generar": generarReporte("manual"); break;
+    case "rp-abrir": S.admin.abierto = reporteAbiertoId() === b.dataset.rid ? "__ninguno" : b.dataset.rid; render(); marcarVisto(); break;
     case "st-verify": stVerify(); break;
     case "dump-clear": S.dump = { text:"", phase:"idle", items:[] }; resetCap(); render(); $("#cap-text")?.focus(); break;
     case "dump-save": saveDump(); break;

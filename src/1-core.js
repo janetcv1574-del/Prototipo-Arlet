@@ -183,6 +183,7 @@ async function initStore(){
     if (err && (err.code === "permission_denied" || err.code === "not_granted" || err.code === "revoked")) S.denied = true;
     S.sync = "error"; render();
   });
+  if (S.canEdit) setTimeout(adminSubscribe, 0);
   try { db.collection("fundadoras").onSnapshot(s => { S.cupos = s.size; softRender(); }, () => {}); } catch(e){}
   try {
     db.doc("estados/" + uid).onSnapshot(s => {

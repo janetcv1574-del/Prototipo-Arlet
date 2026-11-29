@@ -112,6 +112,7 @@ function adminSubscribe(){
   const t = setTimeout(() => { S.admin.loaded = true; softRender(); }, 10000);
   adminSubs.push(db.collection("cuentas").onSnapshot(s => { clearTimeout(t); S.admin.cuentas = s.docs.map(x => ({ id:x.id, ...x.data() })); S.admin.loaded = true; resolveProfiles(); softRender(); }, () => { S.admin.loaded = true; softRender(); }));
   adminSubs.push(db.collection("estados").onSnapshot(s => { S.admin.estados = Object.fromEntries(s.docs.map(x => [x.id, x.data()])); softRender(); }, () => {}));
+  adminSubs.push(db.collection("reportes").orderBy("fecha", "desc").limit(60).onSnapshot(s => { S.admin.reportes = s.docs.map(x => ({ id:x.id, ...x.data() })); softRender(); marcarVisto(); }, () => {}));
   adminSubs.push(db.collection("admin_log").orderBy("fecha", "desc").limit(200).onSnapshot(s => { S.admin.log = s.docs.map(x => ({ id:x.id, ...x.data() })); resolveProfiles(); softRender(); }, () => {}));
 }
 async function resolveProfiles(){
@@ -128,10 +129,11 @@ function viewAdmin(){
   if (S.mode === "local") return `<div class="page-head"><div><h1>Administración</h1><p>El panel funciona cuando Arlet está publicada en claude.ai.</p></div></div>`;
   adminSubscribe();
   const A = S.admin, tab = A.tab;
-  const tabs = `<div class="tabs" role="tablist" aria-label="Administración">${[["resumen","Resumen","chart"],["usuarias","Usuarias","users"],["bitacora","Bitácora","list"]].map(([k, n, i]) => `<button class="tab" role="tab" data-atab="${k}" aria-selected="${tab === k}">${ic(i,"icon-16")}${n}</button>`).join("")}</div>`;
+  const tabs = `<div class="tabs" role="tablist" aria-label="Administración">${[["resumen","Resumen","chart"],["reportes","Reportes","note"],["usuarias","Usuarias","users"],["bitacora","Bitácora","list"]].map(([k, n, i]) => `<button class="tab" role="tab" data-atab="${k}" aria-selected="${tab === k}">${ic(i,"icon-16")}${n}${k === "reportes" && sinLeer().length ? ` <span class="chip st-info" style="height:20px;padding:0 6px">${sinLeer().length}</span>` : ""}</button>`).join("")}</div>`;
   const head = `<div class="page-head"><div><h1>Administración</h1><p>Cómo va Arlet. Aquí solo ves datos de cuenta y conteos: el contenido de cada persona es privado, también para ti.</p></div></div>`;
   if (!A.loaded) return head + tabs + `<div class="card">${loadingRows()}</div>`;
-  return head + tabs + (tab === "usuarias" ? adminUsers() : tab === "bitacora" ? adminLog() : adminResumen());
+  setTimeout(marcarVisto, 0);
+  return head + avisoReporteNuevo() + tabs + (tab === "usuarias" ? adminUsers() : tab === "bitacora" ? adminLog() : tab === "reportes" ? adminReportes() : adminResumen());
 }
 function adminResumen(){
   const C = S.admin.cuentas, td = today(), ws = addDays(td, -6);

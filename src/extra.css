@@ -232,3 +232,21 @@
 .lock-chip{display:inline-flex;align-items:center;gap:var(--space-1);font-size:12px;line-height:16px;font-weight:600;color:var(--color-gray-700);background:var(--color-gray-100);padding:2px var(--space-2);border-radius:var(--radius-sm)}
 .lock-chip .icon{width:14px;height:14px}
 .plan-pick{display:flex;flex-direction:column;gap:var(--space-3)}
+
+/* ---------- reportes del agente de métricas ---------- */
+.rp{padding:0}
+.rp-head{width:100%;display:flex;align-items:center;gap:var(--space-3);padding:var(--space-4) var(--space-5);background:transparent;border:0;cursor:pointer;text-align:left;color:inherit;min-height:56px}
+.rp-head:hover{background:var(--color-gray-100);border-radius:var(--radius-lg)}
+.rp-tit{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rp-tit b{font-family:var(--font-heading);font-size:17px;line-height:24px;font-weight:600;overflow-wrap:anywhere}
+.rp-flecha{color:var(--color-gray-500)}
+.rp.abierto .rp-flecha{transform:rotate(-90deg)}
+.rp-body{padding:0 var(--space-5) var(--space-5);display:flex;flex-direction:column;gap:var(--space-5)}
+.rp-resumen{font-size:17px;line-height:26px;max-width:68ch}
+.rp-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-2)}
+.rp-list li{display:flex;gap:var(--space-2);align-items:flex-start;line-height:22px}
+.rp-list .icon{color:var(--color-success);margin-top:3px}
+.rp-list.alerta .icon{color:var(--color-warning)}
+.rp-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--space-3)}
+.rp-kpis div{background:var(--color-gray-100);border-radius:var(--radius-md);padding:var(--space-3);display:flex;flex-direction:column;gap:2px}
+.rp-kpis b{font-family:var(--font-heading);font-size:20px;line-height:28px}

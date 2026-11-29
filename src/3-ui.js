@@ -106,7 +106,8 @@ const PRIVATE = ["inicio","capturar","agenda","tareas","mi-vida","cuenta","admin
 function renderNav(){
   const L = S.loaded;
   const c = { tareas: recs().filter(r => isTaskLike(r) && !isDone(r)).length, agenda: recs().filter(r => isEventLike(r) && r.fecha && r.fecha >= today()).length };
-  const extra = S.canEdit ? `<div class="sep"></div><a href="#admin" ${S.view === "admin" ? 'aria-current="page"' : ""}>${ic("shield")}Administración</a>` : "";
+  const nuevos = S.canEdit && S.admin && S.admin.reportes ? S.admin.reportes.filter(r => !r.visto).length : 0;
+  const extra = S.canEdit ? `<div class="sep"></div><a href="#admin" ${S.view === "admin" ? 'aria-current="page"' : ""}>${ic("shield")}Administración${nuevos ? `<span class="count num" title="Reportes nuevos">${nuevos} nuevo${nuevos > 1 ? "s" : ""}</span>` : ""}</a>` : "";
   $("#snav").innerHTML = NAV.map(n => `<a href="#${n.id}" ${S.view === n.id ? 'aria-current="page"' : ""}>${ic(n.ic)}${n.n}${c[n.id] && L ? `<span class="count num">${c[n.id]}</span>` : ""}</a>`).join("") + extra;
   $("#bnav").innerHTML = NAV.map(n => `<a href="#${n.id}" ${S.view === n.id ? 'aria-current="page"' : ""}>${ic(n.ic,"icon-24")}${n.n}</a>`).join("");
   const nm = nombre(), ini = (nm || "T").charAt(0).toUpperCase();
