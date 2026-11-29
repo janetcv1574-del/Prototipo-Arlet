@@ -69,7 +69,11 @@ async function initNube(){
   NUBE.auth.onAuthStateChange((evento) => { if (evento === "SIGNED_OUT" && S.auth === "ok") cerrarLocal(); });
   const q = new URLSearchParams(location.search);
   if (q.get("token_hash")) return confirmarEnlace(q.get("token_hash"), q.get("type") || "email");
-  if (/^\/auth\/confirmar\/?$/.test(location.pathname)) {
+  // Correos por defecto de Supabase: el enlace pasa por Supabase y vuelve con la sesión en la dirección
+  const hh = new URLSearchParams(location.hash.slice(1));
+  if (hh.get("access_token") && hh.get("refresh_token")) return confirmarSesionDeEnlace(hh.get("access_token"), hh.get("refresh_token"), hh.get("type") || "signup");
+  if (q.get("code")) return confirmarCodigo(q.get("code"));
+  if (/^\/auth\/confirmar\/?$/.test(location.pathname) || hh.get("error_code")) {
     // enlace incompleto o viejo: Supabase manda el error en la dirección
     const h = new URLSearchParams(location.hash.slice(1));
     history.replaceState(null, "", "/#ingresar");
@@ -308,11 +312,29 @@ async function confirmarEnlace(token_hash, type){
     go(type === "recovery" ? "recuperar" : "ingresar"); return;
   }
   const user = (data && (data.user || (data.session && data.session.user))) || (await NUBE.auth.getUser()).data.user;
+  await despuesDeConfirmar(user, type);
+}
+
+async function despuesDeConfirmar(user, type){
   await cargarCuenta(user);
   if (type === "recovery") { go("nueva-clave"); return; }
   if (type === "email_change") { toast("Listo, tu correo quedó actualizado.", "ok"); go("cuenta"); return; }
   toast(say("¡Listo! Tu correo está confirmado.", "Correo confirmado."), "ok");
   go(P_().onboarding_completo ? "inicio" : "bienvenida");
+}
+async function confirmarSesionDeEnlace(access_token, refresh_token, type){
+  S.auth = "checking"; S.view = "confirmando"; render();
+  const { data, error } = await NUBE.auth.setSession({ access_token, refresh_token });
+  history.replaceState(null, "", "/");
+  if (error || !data || !data.user) { S.auth = "none"; S.loaded = true; S.authFlash = { tipo:"err", texto:"Ese enlace ya venció o ya se usó. Te envío uno nuevo cuando quieras." }; go("ingresar"); return; }
+  await despuesDeConfirmar(data.user, type);
+}
+async function confirmarCodigo(code){
+  S.auth = "checking"; S.view = "confirmando"; render();
+  const { data, error } = await NUBE.auth.exchangeCodeForSession(code);
+  history.replaceState(null, "", "/");
+  if (error || !data || !data.user) { S.auth = "none"; S.loaded = true; S.authFlash = { tipo:"err", texto:"No pude abrir ese enlace desde aquí. Si lo pediste en otro navegador o dispositivo, ábrelo allí, o ingresa con tu correo y te envío uno nuevo." }; go("ingresar"); return; }
+  await despuesDeConfirmar(data.user, "signup");
 }
 
 /* ---------- panel de admin en la nube ---------- */

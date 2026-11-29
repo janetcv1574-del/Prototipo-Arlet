@@ -127,7 +127,7 @@ Sin esas dos variables, Arlet funciona como antes: sin cuentas y con los datos e
 4. **Direcciones.** En **Authentication → URL Configuration**:
    - **Site URL:** `https://arlet-app.vercel.app`
    - **Redirect URLs**, agrega estas tres: `http://localhost:3000/**`, `https://arlet-app.vercel.app/**` y `https://arlet-app-*.vercel.app/**` (la última es para los enlaces de prueba de Vercel).
-5. **Correos en español.** En **Authentication → Emails** (o **Email Templates**), para cada plantilla pega el asunto y el contenido:
+5. **Correos en español (opcional por ahora).** En el plan gratis, Supabase solo deja editar las plantillas si conectas tu propio servicio de correo (SMTP, ver "Correos: límite del plan gratis"). Mientras tanto, Arlet funciona con los correos por defecto de Supabase, en inglés: sus enlaces también llevan a `/auth/confirmar`. Cuando tengas SMTP, en **Authentication → Emails** (o **Email Templates**), para cada plantilla pega el asunto y el contenido:
 
    | Plantilla en Supabase | Asunto (Subject) | Contenido (Body / Message): pega el archivo |
    |---|---|---|
