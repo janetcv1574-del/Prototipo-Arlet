@@ -2825,9 +2825,14 @@ function msgAuth(error){
   if (c === "email_address_invalid" || /invalid.*email|email.*invalid/.test(m)) return "Revisa el correo; parece que falta algo (ej. nombre@correo.com).";
   if (c === "over_email_send_rate_limit" || c === "over_request_rate_limit" || /rate limit|security purposes/.test(m)) return "Ya te enviamos varios correos seguidos. Espera unos minutos e intenta de nuevo.";
   if (c === "signup_disabled") return "Por ahora no estamos abriendo cuentas nuevas. Escríbenos si quieres entrar.";
+  if (c === "email_address_not_authorized" || /not authorized/.test(m)) return "Por ahora solo puedo enviar correos a las personas del equipo de Supabase de Arlet. Usa el correo con el que creaste la cuenta de Supabase.";
+  if (/error sending .*email|sending.*(confirmation|recovery)/.test(m)) return "No pude enviarte el correo. Puede ser el límite de correos por hora: intenta de nuevo en unos minutos.";
+  if (/database error/.test(m)) return "No pude crear tu cuenta por un problema en la base de datos. Revisa que el archivo SQL de Arlet se haya ejecutado completo.";
   if (navigator.onLine === false || /fetch|network/.test(m)) return "No hay conexión. Revisa tu internet y lo intentamos de nuevo.";
   return "Algo falló de nuestro lado. Intenta de nuevo en unos minutos.";
 }
+/* detalle técnico para revisar juntas qué pasó (sin datos privados) */
+const detalleAuth = error => error ? [error.code || error.error_code, error.status, error.message].filter(Boolean).join(" · ").slice(0, 200) : "";
 const correoValido = s => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s || "").trim());
 
 /* ---------- pantallas de acceso ---------- */
@@ -2835,7 +2840,7 @@ function authShell(icono, titulo, sub, cuerpo){
   const f = S.authFlash; S.authFlash = null;
   return `<div class="lp-wrap"><a class="brand auth-brand" href="#portada">${brand()}</a><section class="card auth" aria-labelledby="h-auth">
     <span class="lock">${ic(icono,"icon-24")}</span><h1 id="h-auth">${titulo}</h1>${sub ? `<p>${sub}</p>` : ""}
-    ${f ? `<div class="banner ${f.tipo === "ok" ? "info" : "err"}" role="${f.tipo === "ok" ? "status" : "alert"}">${ic(f.tipo === "ok" ? "check" : "alert")}<div>${esc(f.texto)}${f.reenviar ? ` <button class="btn btn-text" data-act="auth-reenviar" data-email="${esc(f.reenviar)}" style="height:auto;padding:0">Reenviar enlace</button>` : ""}</div></div>` : ""}
+    ${f ? `<div class="banner ${f.tipo === "ok" ? "info" : "err"}" role="${f.tipo === "ok" ? "status" : "alert"}">${ic(f.tipo === "ok" ? "check" : "alert")}<div>${esc(f.texto)}${f.detalle ? `<span class="caption" style="display:block;margin-top:4px">Detalle técnico: ${esc(f.detalle)}</span>` : ""}${f.reenviar ? ` <button class="btn btn-text" data-act="auth-reenviar" data-email="${esc(f.reenviar)}" style="height:auto;padding:0">Reenviar enlace</button>` : ""}</div></div>` : ""}
     ${cuerpo}</section></div>`;
 }
 const campo = (id, label, tipo, extra = "") => `<div class="field" id="f-${id}"><label for="${id}">${label}</label><input class="input" id="${id}" type="${tipo}" ${extra}><span class="err" id="${id}-err" hidden></span></div>`;
@@ -2905,7 +2910,7 @@ async function registrarse(form){
   const { data, error } = await NUBE.auth.signUp({ email, password:clave, options:{ data:{ nombre }, emailRedirectTo:enlaceRetorno() } });
   listo();
   S.ultimoEmail = email;
-  if (error) { S.authFlash = { tipo:"err", texto:msgAuth(error) }; render(); return; }
+  if (error) { console.warn("Arlet registro:", error); S.authFlash = { tipo:"err", texto:msgAuth(error), detalle:detalleAuth(error) }; render(); return; }
   if (data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
     S.authFlash = { tipo:"err", texto:"Ese correo ya tiene una cuenta. Ingresa con tu contraseña o recupérala si no la recuerdas." };
     go("ingresar"); return;
@@ -2923,7 +2928,7 @@ async function ingresar(form){
   listo(); S.ultimoEmail = email;
   if (error) {
     const sinConfirmar = (error.code === "email_not_confirmed") || /email not confirmed/i.test(error.message || "");
-    S.authFlash = { tipo:"err", texto:msgAuth(error), reenviar: sinConfirmar ? email : null };
+    S.authFlash = { tipo:"err", texto:msgAuth(error), reenviar: sinConfirmar ? email : null, detalle: /invalid_credentials|email_not_confirmed/.test(error.code || "") ? "" : detalleAuth(error) };
     render(); $("#in-clave")?.focus(); return;
   }
   await cargarCuenta(data.user);
